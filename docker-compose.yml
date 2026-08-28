@@ -1,0 +1,44 @@
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.2
+    ports:
+      - "9200:9200"   # REST API Elasticsearch
+    env_file:
+      - .env/.env.elasticsearch
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    networks:
+      - elk
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.5.2
+    ports:
+      - "5601:5601"   # веб-интерфейс Kibana
+    env_file:
+      - .env/.env.kibana
+    networks:
+      - elk
+    depends_on:
+      - elasticsearch
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:9.5.2
+    ports:
+      - "8080:8080"   # HTTP-вход пайплайна (input http)
+      - "9600:9600"   # API мониторинга Logstash
+    env_file:
+      - .env/.env.logstash
+    volumes:
+      - ./conf/logstash/pipelines.yml:/usr/share/logstash/config/pipelines.yml
+      - ./conf/logstash/pipeline:/usr/share/logstash/pipeline
+    networks:
+      - elk
+    depends_on:
+      - elasticsearch
+
+volumes:
+  elasticsearch_data:
+
+networks:
+  elk:
+    driver: bridge
