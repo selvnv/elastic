@@ -8,7 +8,7 @@
 |---------------|----------------|-------------------------------------------------------|
 | elasticsearch | 9200           | REST API Elasticsearch                                |
 | kibana        | 5601           | Веб-интерфейс Kibana                                  |
-| logstash      | 8080, 9600     | HTTP-вход пайплайна (8080) и API мониторинга (9600)   |
+| logstash      | -     | -   |
 
 ## Требования
 
@@ -19,42 +19,6 @@
   sudo sysctl -w vm.max_map_count=262144
   ```
 
-## Быстрый старт
-
-```bash
-docker compose up -d
-```
-
-Проверка состояния:
-
-```bash
-docker compose ps
-docker compose logs -f logstash
-```
-
-## Переменные окружения
-
-Переменные задаются файлами в каталоге `.env/` и подключаются к сервисам через директиву `env_file`.
-
-### Elasticsearch — `.env/.env.elasticsearch`
-
-| Переменная               | Значение              | За что отвечает                                                     |
-|--------------------------|-----------------------|---------------------------------------------------------------------|
-| `discovery.type`         | `single-node`         | Режим одного узла: без обнаружения кластера (для разработки/обучения) |
-| `xpack.security.enabled` | `false`               | Отключает авторизацию и TLS (только для обучения)                    |
-| `ES_JAVA_OPTS`           | `-Xms512m -Xmx512m`   | Опции JVM: начальный/максимальный размер heap                        |
-
-### Kibana — `.env/.env.kibana`
-
-| Переменная            | Значение                     | За что отвечает                             |
-|-----------------------|------------------------------|---------------------------------------------|
-| `ELASTICSEARCH_HOSTS` | `http://elasticsearch:9200`  | Адрес Elasticsearch (имя сервиса в сети `elk`) |
-
-### Logstash — `.env/.env.logstash`
-
-| Переменная     | Значение             | За что отвечает                                       |
-|----------------|----------------------|-------------------------------------------------------|
-| `LS_JAVA_OPTS` | `-Xms256m -Xmx256m`  | Опции JVM: начальный/максимальный размер heap         |
 
 ## Расположение конфигурационных файлов в контейнерах
 
@@ -63,8 +27,8 @@ docker compose logs -f logstash
 ```
 /usr/share/elasticsearch/
 ├── config/
-│   ├── elasticsearch.yml   # основной конфиг (cluster.name, node.name, network.host, discovery, пути)
-│   ├── jvm.options         # настройки JVM (перекрываются переменной ES_JAVA_OPTS)
+│   ├── elasticsearch.yml   # основной конфиг приложения (cluster.name, node.name и др.)
+│   ├── jvm.options         # настройки JVM (могут перекрываться переменной ES_JAVA_OPTS)
 │   ├── jvm.options.d/      # дополнительные файлы опций JVM
 │   └── log4j2.properties   # настройки логирования
 ├── data/                   # данные индексов (в compose смонтирован в named volume elasticsearch_data)
@@ -76,7 +40,7 @@ docker compose logs -f logstash
 ```
 /usr/share/kibana/
 ├── config/
-│   └── kibana.yml          # основной конфиг (server.host, server.port, elasticsearch.hosts и др.)
+│   └── kibana.yml          # основной конфиг приложения (server.host, server.port, elasticsearch.hosts и др.)
 ├── data/                   # сохранённые объекты (dashboards, index patterns)
 └── logs/                   # логи Kibana
 ```
@@ -86,37 +50,71 @@ docker compose logs -f logstash
 ```
 /usr/share/logstash/
 ├── pipeline/
-│   └── logstash-logs.conf  # пайплайн: input / filter / output (смонтирован из ./conf/logstash/pipeline)
+│   └── logstash-logs.conf  # пайплайны (.conf)
 ├── config/
-│   ├── pipelines.yml       # управление пайплайнами (смонтирован из ./conf/logstash/pipelines.yml)
-│   ├── logstash.yml        # основной конфиг (http.host, path.data, path.logs)
-│   ├── jvm.options         # настройки JVM (перекрываются переменной LS_JAVA_OPTS)
+│   ├── pipelines.yml       # подключение и настройки пайплайнов
+│   ├── logstash.yml        # основной конфиг приложения (http.host, path.data, path.logs)
+│   ├── jvm.options         # настройки JVM (могут перекрываться переменной ES_JAVA_OPTS)
 │   └── log4j2.properties   # настройки логирования
 ├── data/                   # служебные данные (sincedb и др.)
 └── logs/                   # логи Logstash
 ```
 
-## Проверка работы
+## Переменные окружения
 
-Отправить событие в Logstash через HTTP-вход:
+### Elasticsearch
 
-```bash
-curl -X POST "http://localhost:8080" -H "Content-Type: application/json" -d '{"message":"hello elk","level":"info"}'
-```
+| Переменная               | Значение              | За что отвечает                                                     |
+|--------------------------|-----------------------|----------------------------------------|
+| `discovery.type`         | `single-node`         | Режим одного узла: без обнаружения кластера |
+| `xpack.security.enabled` | `false`               | Отключает Security-модуль (аутентификация, авторизация, TLS) |
+| `ES_JAVA_OPTS`           | `-Xms512m -Xmx512m`   | Опции JVM: начальный/максимальный размер heap |
+| `http.port` | `9200` (по умолчанию)  | Порт для обращения к HTTP API |
+| `transport.port` | `9300` (по умолчанию)  | Порт для внутреннего общения нод |
+| `ELASTIC_PASSWORD` | - (по умолчанию)  | Позволяет задать пароль для пользователя elastic (суперадмин) явно.Если переменная не задана, при первом запуске Elasticsearch автоматически генерирует пароль и выводит его в stdout |
 
-Событие появится в логах контейнера `logstash` (вывод `stdout` с `rubydebug`).
+### Kibana
+| Переменная            | Значение                     | За что отвечает                             |
+|-----------------------|------------------------------|---------------------------------------------|
+| `ELASTICSEARCH_HOSTS` | `http://elasticsearch:9200`  | Адрес Elasticsearch (имя сервиса в Docker сети) |
+| `ELASTICSEARCH_USERNAME` | - | Имя пользователя для подключения к Elasticsearch (при `xpack.security.enabled=false` можно пропустить) |
+| `ELASTICSEARCH_PASSWORD` | -  | Пароль пользователя для подключения к Elasticsearch (при `xpack.security.enabled=false` можно пропустить) |
+| `SERVER_HOST` | `0.0.0.0` (по умолчанию)  | Какой IP слушает Kibana |
+| `SERVER_PORT` | `5601` (по умолчанию)  | Порт, который слушает Kibana |
 
-Проверить Elasticsearch:
+> Системный пользователь kibana_system создается при первом старте Elasticsearch наряду с elastic или logstash_system
 
-```bash
-curl http://localhost:9200
-curl "http://localhost:9200/_cluster/health?pretty"
-```
+### Logstash
 
-Kibana доступна по адресу http://localhost:5601
+| Переменная     | Значение             | За что отвечает                                       |
+|----------------|----------------------|-------------------------------------------------------|
+| `LS_JAVA_OPTS` | `-Xms256m -Xmx256m`  | Опции JVM: начальный/максимальный размер heap         |
+
 
 ## Примечания
 
-- Безопасность отключена (`xpack.security.enabled=false`) — только для обучения, не использовать в production.
-- Elasticsearch работает в режиме single-node.
-- Данные Elasticsearch хранятся в named volume `elasticsearch_data`; чтобы удалить данные: `docker compose down -v`.
+- Безопасность отключена (`xpack.security.enabled=false`) — отключает систему аутентификации, авторизации и шифрования (необходимость авторизации для доступа к Elasticsearch API, шифрование трафика через TLS)
+- Elasticsearch работает в режиме single-node
+- Данные Elasticsearch хранятся в named volume `elasticsearch_data`
+
+## Управление безопасностью
+
+Безопасность управляется параметром `xpack.security.enabled`:
+- `false` — полностью отключает систему аутентификации, авторизации и шифрования.
+  TLS/SSL-настройки (`xpack.security.http.ssl.*` и `xpack.security.transport.ssl.*`)
+  игнорируются, даже если они прописаны в конфигурации.
+
+- `true` — включает Security-модуль. После этого можно настроить 2 независимых
+  слоя шифрования:
+
+  1. Transport-слой — между нодами Elasticsearch внутри кластера.
+     Включается: `xpack.security.transport.ssl.enabled: true`
+     Настройки:   `xpack.security.transport.ssl.*`
+
+  2. HTTP-слой — между клиентами (Kibana, Logstash, Beats, curl, приложения)
+     и кластером Elasticsearch.
+     Включается: `xpack.security.http.ssl.enabled: true`
+     Настройки:   `xpack.security.http.ssl.*`
+
+  Эти слои можно включать/выключать независимо друг от друга.
+  Например: HTTPS для клиентов включен, а Transport-шифрование отключено.
