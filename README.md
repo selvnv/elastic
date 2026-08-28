@@ -10,15 +10,6 @@
 | kibana        | 5601           | Веб-интерфейс Kibana                                  |
 | logstash      | —              | Файловый вход: читает логи самого Logstash, отправляет в Elasticsearch     |
 
-## Требования
-
-- Docker Engine и Docker Compose.
-- На Linux/WSL2 перед первым запуском Elasticsearch выполните (в Docker Desktop обычно уже настроено):
-
-  ```bash
-  sudo sysctl -w vm.max_map_count=262144
-  ```
-
 ## Быстрый старт
 
 ```bash
