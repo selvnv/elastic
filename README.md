@@ -1,4 +1,4 @@
-# Elastic Stack (Elasticsearch + Kibana + Logstash) — учебный стенд
+# Тестовый стенд Elastic Stack (Elasticsearch + Kibana + Logstash)
 
 Набор контейнеров для изучения Elastic Stack: сбор данных (Logstash), хранение и поиск (Elasticsearch), визуализация (Kibana).
 
