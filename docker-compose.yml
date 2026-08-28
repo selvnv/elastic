@@ -23,9 +23,6 @@ services:
 
   logstash:
     image: docker.elastic.co/logstash/logstash:9.5.2
-    ports:
-      - "8080:8080"   # HTTP-вход пайплайна (input http)
-      - "9600:9600"   # API мониторинга Logstash
     env_file:
       - .env/.env.logstash
     volumes:
