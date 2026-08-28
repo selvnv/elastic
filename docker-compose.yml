@@ -28,6 +28,7 @@ services:
     volumes:
       - ./conf/logstash/pipelines.yml:/usr/share/logstash/config/pipelines.yml
       - ./conf/logstash/pipeline:/usr/share/logstash/pipeline
+      - ./conf/logstash/log4j2.properties:/usr/share/logstash/config/log4j2.properties
     networks:
       - elk
     depends_on:
